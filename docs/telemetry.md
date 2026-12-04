@@ -12,7 +12,9 @@ Schema 3 includes fresh/cached and complete/incomplete counts; allowlisted rule/
 groups; family match basis and family IDs; and structured data-flow pattern categories. The Core
 projection is pure and capped at 192 groups plus an overflow counter. Missing counters mean zero
 only when overflow is absent. Unknown identifiers map to fixed categories. Cached results count
-as observations too. There is no lasting installation or user identifier.
+as observations too. A failed scan produces no result to observe, so it adds only `failed_count`;
+`result_count` equals `fresh_result_count + cached_result_count + failed_count`.
+There is no lasting installation or user identifier.
 
 Files, filenames, file hashes, paths, code, detailed findings, game names, and account details
 are not included. The counts are selected locally before sending. Person-profile creation and
