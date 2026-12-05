@@ -46,134 +46,70 @@ namespace MLVScan.BepInEx
 
             var disabledByPath = (disabledPlugins ?? new List<DisabledPluginInfo>())
                 .ToDictionary(info => info.OriginalPath, StringComparer.OrdinalIgnoreCase);
-
-            foreach (var (pluginPath, scanResult) in scanResults.OrderBy(kv => Path.GetFileName(kv.Key), StringComparer.OrdinalIgnoreCase))
+            var consoleOptions = new ScanConsoleReportOptions
             {
-                disabledByPath.TryGetValue(pluginPath, out var pluginInfo);
-                var pluginName = Path.GetFileName(pluginPath);
+                ItemNoun = "plugin",
+                // The BepInEx patchers disable without forcing, so EnableAutoDisable decides.
+                AutoDisableActive = _config.EnableAutoDisable,
+                WhitelistInstruction = "add its SHA256 hash to [Allowlist] WhitelistedHashes in BepInEx/config/MLVScan.cfg",
+                ReportsDirectory = _reportDirectory,
+                DeveloperMode = _config.Scan?.DeveloperMode == true
+            };
 
-                // Log to console
-                LogConsoleReport(pluginName, pluginInfo, scanResult);
+            var orderedResults = (scanResults ?? new Dictionary<string, ScannedPluginResult>())
+                .OrderBy(kv => Path.GetFileName(kv.Key), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var entries = orderedResults
+                .Select(kv => new ScanConsoleEntry
+                {
+                    FileName = Path.GetFileName(kv.Key),
+                    Result = kv.Value ?? new ScannedPluginResult(),
+                    WasBlocked = disabledByPath.ContainsKey(kv.Key)
+                })
+                .ToList();
 
-                // Generate file report
-                GenerateFileReport(pluginName, pluginInfo, scanResult);
+            WriteConsoleLines(ScanConsoleReport.BuildHeader(entries, _config, consoleOptions));
+
+            for (var index = 0; index < orderedResults.Count; index++)
+            {
+                var entry = entries[index];
+                disabledByPath.TryGetValue(orderedResults[index].Key, out var pluginInfo);
+                var actionText = ScanConsoleReport.GetActionText(
+                    entry.Result,
+                    entry.WasBlocked,
+                    _config,
+                    consoleOptions.AutoDisableActive);
+
+                entry.ReportPath = GenerateFileReport(entry.FileName, pluginInfo, orderedResults[index].Value, actionText);
+                WriteConsoleLines(ScanConsoleReport.BuildFileBlock(entry, _config, consoleOptions));
             }
+
+            WriteConsoleLines(ScanConsoleReport.BuildFooter(entries, _config, consoleOptions));
         }
 
-        private void LogConsoleReport(string pluginName, DisabledPluginInfo pluginInfo, ScannedPluginResult scanResult)
+        private void WriteConsoleLines(IEnumerable<ScanConsoleLine> lines)
         {
-            var findings = scanResult?.Findings ?? new List<ScanFinding>();
-            var threatVerdict = pluginInfo?.ThreatVerdict ?? scanResult?.ThreatVerdict ?? new ThreatVerdictInfo();
-            var scanStatus = pluginInfo?.ScanStatus ?? scanResult?.ScanStatus ?? new ScanStatusInfo();
-            var wasBlocked = pluginInfo != null;
-            var outcomeLabel = ThreatVerdictTextFormatter.GetOutcomeLabel(scanResult);
-            var outcomeSummary = ThreatVerdictTextFormatter.GetOutcomeSummary(scanResult);
-            var fileHash = pluginInfo?.FileHash ?? scanResult?.FileHash ?? string.Empty;
-
-            _logger.LogWarning(new string('=', 50));
-            _logger.LogWarning($"{(wasBlocked ? "BLOCKED PLUGIN" : "REVIEW REQUIRED")}: {pluginName}");
-            _logger.LogInfo($"SHA256: {fileHash}");
-            if (!string.IsNullOrWhiteSpace(outcomeLabel))
+            foreach (var line in lines)
             {
-                _logger.LogWarning($"Outcome: {outcomeLabel}");
-            }
-
-            if (!string.IsNullOrWhiteSpace(outcomeSummary))
-            {
-                _logger.LogInfo(outcomeSummary);
-            }
-
-            if (scanStatus.Kind == ScanStatusKind.RequiresReview)
-            {
-                _logger.LogInfo(wasBlocked
-                    ? "Action: blocked by current incomplete-scan policy."
-                    : "Action: manual review required; not blocked by current blocking policy.");
-            }
-
-            var familyName = ThreatVerdictTextFormatter.GetPrimaryFamilyLabel(threatVerdict);
-            if (!string.IsNullOrWhiteSpace(familyName))
-            {
-                _logger.LogInfo($"Family: {familyName}");
-            }
-
-            var confidenceLabel = ThreatVerdictTextFormatter.GetConfidenceLabel(threatVerdict);
-            if (!string.IsNullOrWhiteSpace(confidenceLabel))
-            {
-                _logger.LogInfo($"Confidence: {confidenceLabel}");
-            }
-
-            _logger.LogInfo($"Retained findings: {findings.Count}");
-
-            var grouped = findings
-                .GroupBy(f => f.Severity)
-                .OrderByDescending(g => (int)g.Key);
-
-            foreach (var group in grouped)
-            {
-                _logger.LogInfo($"  {group.Key}: {group.Count()} issue(s)");
-            }
-
-            var topSignals = ThreatVerdictTextFormatter.GetTopFindingSummaries(findings, 3);
-            if (topSignals.Count > 0)
-            {
-                _logger.LogInfo("Top signals:");
-                foreach (var signal in topSignals)
+                if (line.Level == ScanConsoleLineLevel.Warning)
                 {
-                    _logger.LogInfo($"  - {signal}");
+                    _logger.LogWarning(line.Text);
+                }
+                else
+                {
+                    _logger.LogInfo(line.Text);
                 }
             }
-
-            _logger.LogInfo("Full technical details were written to the saved report file for human review.");
-
-            DisplaySecurityNotice(pluginName, threatVerdict, scanStatus, wasBlocked);
         }
 
-        private void DisplaySecurityNotice(
-            string pluginName,
-            ThreatVerdictInfo threatVerdict,
-            ScanStatusInfo scanStatus,
-            bool wasBlocked)
-        {
-            _logger.LogWarning("--- SECURITY NOTICE ---");
-            _logger.LogInfo(wasBlocked
-                ? $"MLVScan blocked {pluginName} before it could execute."
-                : $"MLVScan flagged {pluginName} for review but did not block it under the current configuration.");
-            if (IsKnownThreatVerdict(threatVerdict))
-            {
-                _logger.LogInfo("This plugin is likely malware because it matched previously analyzed malware intelligence.");
-                _logger.LogInfo("If this is your first time with this plugin, you are likely safe.");
-                _logger.LogInfo("If you've used it before, run a malware scan and review the report immediately.");
-            }
-            else if (threatVerdict?.Kind == ThreatVerdictKind.Suspicious)
-            {
-                _logger.LogInfo("This plugin was flagged because it triggered suspicious correlated behavior.");
-                _logger.LogInfo("It may still be a false positive, so use the saved report for human review before assuming infection.");
-                _logger.LogInfo("Review the detailed report before deciding whether to whitelist it.");
-            }
-            else if (scanStatus?.Kind == ScanStatusKind.RequiresReview)
-            {
-                _logger.LogInfo("This plugin could not be fully analyzed by the loader because it exceeded the current in-memory scan limit.");
-                _logger.LogInfo("MLVScan still calculated its SHA-256 hash and checked exact known-malicious sample matches.");
-                _logger.LogInfo("Review the detailed report before deciding whether to whitelist it or enable strict incomplete-scan blocking.");
-            }
-            else
-            {
-                _logger.LogInfo("Review the detailed report before deciding whether to whitelist it.");
-            }
-            _logger.LogInfo("");
-            _logger.LogInfo("To whitelist a false positive:");
-            _logger.LogInfo("  Add the SHA256 hash to BepInEx/config/MLVScan.cfg");
-            _logger.LogInfo("");
-            _logger.LogInfo("Resources:");
-            _logger.LogInfo("  Malwarebytes: https://www.malwarebytes.com/");
-            _logger.LogInfo("  Community: https://discord.gg/UD4K4chKak");
-        }
-
-        private void GenerateFileReport(
+        /// <summary>Writes the detailed report file and returns its path, or an empty string if it was not saved.</summary>
+        private string GenerateFileReport(
             string pluginName,
             DisabledPluginInfo pluginInfo,
-            ScannedPluginResult scanResult)
+            ScannedPluginResult scanResult,
+            string actionText)
         {
+            var savedPath = string.Empty;
             try
             {
                 var findings = scanResult?.Findings ?? new List<ScanFinding>();
@@ -199,7 +135,7 @@ namespace MLVScan.BepInEx
                 {
                     sb.AppendLine($"Outcome Summary: {outcomeSummary}");
                 }
-                sb.AppendLine($"Action Taken: {(wasBlocked ? "Blocked" : "Manual review required (not blocked by current blocking policy)")}");
+                sb.AppendLine($"Action Taken: {actionText}");
                 sb.AppendLine($"SHA256: {fileHash}");
                 sb.AppendLine($"Original Path: {originalPath}");
                 sb.AppendLine($"{(wasBlocked ? "Blocked Path" : "Current Path")}: {currentPath}");
@@ -209,7 +145,7 @@ namespace MLVScan.BepInEx
                 using (var verdictWriter = new StringWriter(sb))
                 {
                     ThreatVerdictTextFormatter.WriteThreatVerdictSection(verdictWriter, resolvedVerdict);
-                    ThreatVerdictTextFormatter.WriteScanStatusSection(verdictWriter, resolvedScanStatus);
+                    ThreatVerdictTextFormatter.WriteScanStatusSection(verdictWriter, resolvedScanStatus, findings);
                 }
 
                 // Severity breakdown
@@ -332,10 +268,15 @@ namespace MLVScan.BepInEx
                 }
                 else if (resolvedScanStatus?.Kind == ScanStatusKind.RequiresReview)
                 {
-                    sb.AppendLine("1. Review the detailed report before assuming the plugin is safe");
-                    sb.AppendLine("2. Validate the plugin with the original author or trusted community sources");
-                    sb.AppendLine("3. Enable BlockIncompleteScans if you want oversized or incomplete scans blocked automatically");
-                    sb.AppendLine("4. Check the Discord for guidance: https://discord.gg/UD4K4chKak");
+                    var step = 1;
+                    sb.AppendLine($"{step++}. Review the detailed report, including why the scan is incomplete, before assuming the plugin is safe");
+                    sb.AppendLine($"{step++}. Validate the plugin with the original author or trusted community sources");
+                    if (!wasBlocked)
+                    {
+                        sb.AppendLine($"{step++}. Enable BlockIncompleteScans if you want incomplete scans blocked automatically");
+                    }
+
+                    sb.AppendLine($"{step}. Check the Discord for guidance: https://discord.gg/UD4K4chKak");
                 }
                 else
                 {
@@ -350,7 +291,7 @@ namespace MLVScan.BepInEx
                 sb.AppendLine($"  \"{fileHash}\"");
 
                 File.WriteAllText(reportPath, sb.ToString());
-                _logger.LogInfo($"Report saved: {reportPath}");
+                savedPath = reportPath;
 
                 if (SharingConsentPolicy.CanUploadFiles(_config) &&
                     !string.IsNullOrWhiteSpace(_reportUploadApiBaseUrl) &&
@@ -380,6 +321,8 @@ namespace MLVScan.BepInEx
             {
                 _logger.LogError($"Failed to generate report: {ex.Message}");
             }
+
+            return savedPath;
         }
 
         private SubmissionMetadata BuildSubmissionMetadata(string pluginName, List<ScanFinding> findings)

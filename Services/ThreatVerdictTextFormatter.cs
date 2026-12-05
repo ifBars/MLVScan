@@ -66,7 +66,22 @@ namespace MLVScan.Services
             return $"{threatVerdict.Confidence * 100:F0}%";
         }
 
+        /// <summary>Default cap for a single finding description shown in the console.</summary>
+        public const int ConsoleDescriptionMaxLength = 160;
+
+        private const string TruncationMarker = "...";
+
         public static List<string> GetTopFindingSummaries(List<ScanFinding> findings, int maxItems = 3)
+        {
+            return GetTopFindingSummaries(findings, maxItems, 0);
+        }
+
+        /// <summary>
+        /// Returns the highest-severity distinct finding descriptions. When
+        /// <paramref name="maxDescriptionLength"/> is positive, each description is collapsed to one
+        /// line and shortened to that length for console display.
+        /// </summary>
+        public static List<string> GetTopFindingSummaries(List<ScanFinding> findings, int maxItems, int maxDescriptionLength)
         {
             if (findings == null || findings.Count == 0)
             {
@@ -85,8 +100,47 @@ namespace MLVScan.Services
                 .ThenByDescending(item => item.Count)
                 .ThenBy(item => item.Description, StringComparer.Ordinal)
                 .Take(maxItems)
-                .Select(item => $"[{item.Severity}] {item.Description} ({item.Count} instance{(item.Count == 1 ? string.Empty : "s")})")
+                .Select(item =>
+                {
+                    var description = maxDescriptionLength > 0
+                        ? TruncateForConsole(item.Description, maxDescriptionLength)
+                        : item.Description;
+                    return $"[{item.Severity}] {description} ({item.Count} instance{(item.Count == 1 ? string.Empty : "s")})";
+                })
                 .ToList();
+        }
+
+        /// <summary>
+        /// Collapses whitespace to single spaces and shortens text to at most
+        /// <paramref name="maxLength"/> characters, ending with "..." when shortened.
+        /// </summary>
+        public static string TruncateForConsole(string text, int maxLength = ConsoleDescriptionMaxLength)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var collapsed = string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+            if (maxLength <= 0 || collapsed.Length <= maxLength)
+            {
+                return collapsed;
+            }
+
+            if (maxLength <= TruncationMarker.Length)
+            {
+                return collapsed.Substring(0, maxLength);
+            }
+
+            return collapsed.Substring(0, maxLength - TruncationMarker.Length).TrimEnd() + TruncationMarker;
+        }
+
+        /// <summary>True when <see cref="TruncateForConsole"/> would shorten the text.</summary>
+        public static bool IsTruncatedForConsole(string text, int maxLength = ConsoleDescriptionMaxLength)
+        {
+            return maxLength > 0 &&
+                   !string.IsNullOrEmpty(text) &&
+                   string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Length > maxLength;
         }
 
         public static void WriteThreatVerdictSection(TextWriter writer, ThreatVerdictInfo threatVerdict)
@@ -153,6 +207,15 @@ namespace MLVScan.Services
 
         public static void WriteScanStatusSection(TextWriter writer, ScanStatusInfo scanStatus)
         {
+            WriteScanStatusSection(writer, scanStatus, null);
+        }
+
+        /// <summary>
+        /// Writes the scan status section. For incomplete scans with findings available, also lists
+        /// each reason the scan could not finish.
+        /// </summary>
+        public static void WriteScanStatusSection(TextWriter writer, ScanStatusInfo scanStatus, IEnumerable<ScanFinding> findings)
+        {
             if (writer == null || scanStatus == null || scanStatus.Kind == ScanStatusKind.Complete)
             {
                 return;
@@ -161,6 +224,20 @@ namespace MLVScan.Services
             writer.WriteLine("Scan Status:");
             writer.WriteLine($"- Status: {scanStatus.Title}");
             writer.WriteLine($"- Summary: {scanStatus.Summary}");
+            if (scanStatus.Kind == ScanStatusKind.RequiresReview && findings != null)
+            {
+                var reasons = IncompleteScanReasonFormatter.DescribeReasons(new ScannedPluginResult
+                {
+                    ScanStatus = scanStatus,
+                    Findings = findings.ToList()
+                });
+                writer.WriteLine("- Why the scan is incomplete:");
+                foreach (var reason in reasons)
+                {
+                    writer.WriteLine($"  - {reason}");
+                }
+            }
+
             writer.WriteLine();
         }
     }

@@ -98,8 +98,7 @@ namespace MLVScan.Services
 
                 if (!ShouldDisable(scanResult))
                 {
-                    Logger.Info(
-                        $"Plugin {Path.GetFileName(pluginPath)} requires attention ({GetOutcomeTitle(scanResult)}) but does not meet the configured blocking policy or blocking recommendation");
+                    // Not logged here: the scan report states why each file was not blocked.
                     continue;
                 }
 
@@ -142,21 +141,6 @@ namespace MLVScan.Services
                 ScanStatusKind.RequiresReview => Config.BlockIncompleteScans,
                 _ => false
             };
-        }
-
-        private static string GetOutcomeTitle(ScannedPluginResult scanResult)
-        {
-            if (ScanResultFacts.HasThreatVerdict(scanResult))
-            {
-                return scanResult.ThreatVerdict.Title;
-            }
-
-            if (ScanResultFacts.RequiresManualReview(scanResult))
-            {
-                return scanResult.ScanStatus.Title;
-            }
-
-            return "No action required";
         }
 
         /// <summary>
