@@ -70,20 +70,27 @@ With the file checkbox enabled, flagged files up to 64 MiB go only to `/files/pr
 There is no fallback to public uploads. Cloudflare stores the bytes and bounded original findings
 report in a separate private R2 bucket. Reports include Core version, original loader verdict/status,
 and available correlated evidence. Initial deferred BepInEx submissions may carry only the summary;
-a full report larger than 180 KB is omitted. This does not run a second scan or execute the sample.
+a full report larger than 180 KB is omitted. The sample is never executed. After upload, the hosted
+API scans supported files (.dll assemblies and .rar packages) once more with the current server
+Core so reviewers can compare that result with the loader's original verdict. This private scan
+parses the bytes statically; its result stays with the private submission.
 Reports receive location redaction, but evidence and sample bytes can still contain personal data.
 
-Only authenticated MLVScan administrators can list/read/download/review/delete these submissions.
-A receipt ID does not authorize access. This intake creates no public scan record, content-reuse
-entry, scanner queue message, provider index or Discord notification. We do not publish or
-redistribute these submissions, including false positives. Cloudflare processes stored evidence;
-PostHog receives only basic diagnostics. This promise applies to this new intake, not prior uploads
+Only authenticated MLVScan administrators can list/read/download/review/delete these submissions
+and their private scan results. A receipt ID does not authorize access. This intake creates no
+public scan record, public report ID, content-reuse entry, provider index or Discord notification.
+Its only scanner work is the private scan above. Administrators may rescan retained submissions
+after a Core release to check whether a false positive was fixed. We do not publish or
+redistribute these submissions, including false positives. Cloudflare stores and processes
+evidence. MLVScan's hosted scanner (an Azure Function) downloads supported files through a
+short-lived link, analyzes them and keeps no file copy. PostHog receives only basic diagnostics. This promise applies to this new intake, not prior uploads
 through the old public-report flow.
 
 Production and staging storage have public development access disabled, no custom domain or event notification,
 and a 30-day object lifecycle expiration rule. Expiration is asynchronous; reviewing a record
-updates its object age but does not extend the original sample's retention. Admin deletion removes
-both immediately. If the private binding is unavailable, upload fails closed with HTTP 503 and files remain local.
+updates its object age but does not extend the original sample's retention. Private scan results
+follow the same 30-day rule from when each result is written. Admin deletion removes the sample,
+record and scan results immediately. If the private binding is unavailable, upload fails closed with HTTP 503 and files remain local.
 
 Basic diagnostics indicate patterns worth investigating; they do not confirm false positives,
 count unique affected users, or report actual blocking actions. There are no duration/size metrics
