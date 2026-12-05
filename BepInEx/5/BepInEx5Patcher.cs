@@ -76,7 +76,6 @@ namespace MLVScan.BepInEx5
                 if (scanResults.Count > 0)
                 {
                     var disabledPlugins = pluginDisabler.DisableSuspiciousPlugins(scanResults);
-                    var reviewOnlyCount = scanResults.Count - disabledPlugins.Count;
 
                     var pendingResult = scanResults.Values.FirstOrDefault(r => SharingConsentPolicy.IsReviewCandidate(r.ThreatVerdict, r.ScanStatus));
                     if (pendingResult != null)
@@ -94,18 +93,6 @@ namespace MLVScan.BepInEx5
                     }
 
                     reportGenerator.GenerateReports(disabledPlugins, scanResults);
-
-                    if (disabledPlugins.Count > 0)
-                    {
-                        _logger.LogWarning($"MLVScan blocked {disabledPlugins.Count} plugin(s).");
-                    }
-
-                    if (reviewOnlyCount > 0)
-                    {
-                        _logger.LogWarning($"MLVScan flagged {reviewOnlyCount} plugin(s) for manual review without blocking them.");
-                    }
-
-                    _logger.LogWarning("Check BepInEx/MLVScan/Reports/ for details.");
                 }
                 else if (!config.EnableAutoScan)
                 {
