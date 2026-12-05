@@ -136,6 +136,8 @@
     <Compile Include="Services\RedactionHelper.cs" />
     <Compile Include="Services\ThreatVerdictBuilder.cs" />
     <Compile Include="Services\ThreatVerdictTextFormatter.cs" />
+    <Compile Include="Services\IncompleteScanReasonFormatter.cs" />
+    <Compile Include="Services\ScanConsoleReport.cs" />
     <Compile Include="Models\SubmissionMetadata.cs" />
     <Compile Include="Models\ThreatVerdictKind.cs" />
     <Compile Include="Models\ThreatVerdictInfo.cs" />

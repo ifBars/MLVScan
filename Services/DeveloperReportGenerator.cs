@@ -160,7 +160,7 @@ namespace MLVScan.Services
             using (var verdictWriter = new StringWriter(sb))
             {
                 ThreatVerdictTextFormatter.WriteThreatVerdictSection(verdictWriter, threatVerdict);
-                ThreatVerdictTextFormatter.WriteScanStatusSection(verdictWriter, scanStatus);
+                ThreatVerdictTextFormatter.WriteScanStatusSection(verdictWriter, scanStatus, findings);
             }
 
             var groupedByRule = findings
