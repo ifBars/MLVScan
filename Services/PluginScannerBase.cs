@@ -403,11 +403,16 @@ namespace MLVScan.Services
 
             if (scannedResult.ThreatVerdict.Kind == ThreatVerdictKind.Suspicious)
             {
-                Logger.Warning($"Detected suspicious behavior in {fileName} - {scannedResult.ThreatVerdict.Title}");
+                var advice = scannedResult.ThreatVerdict.BlockingRecommended
+                    ? "blocking recommended"
+                    : "flagged for review, blocking not recommended";
+                Logger.Warning($"Detected suspicious behavior in {fileName} - {scannedResult.ThreatVerdict.Title} ({advice})");
                 return;
             }
 
-            Logger.Warning($"Manual review required for {fileName} - {scannedResult.ScanStatus.Title}");
+            var reasons = IncompleteScanReasonFormatter.DescribeReasons(scannedResult);
+            var reason = reasons.Count > 0 ? reasons[0] : IncompleteScanReasonFormatter.GenericReason;
+            Logger.Warning($"Manual review required for {fileName}: {reason}");
         }
 
         private bool IsHashWhitelisted(string fileName, string fileHash)
