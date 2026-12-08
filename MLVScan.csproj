@@ -13,7 +13,7 @@
     <EnableMlvScanProfiling>false</EnableMlvScanProfiling>
     <RootNamespace>MLVScan</RootNamespace>
     <IsPackable>false</IsPackable>
-    <Version>2.3.0</Version>
+    <Version>2.3.1</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
@@ -298,7 +298,7 @@
   <!-- ============================================ -->
   <ItemGroup>
     <!-- Use NuGet package when UseLocalMLVScanCore is not true -->
-    <PackageReference Include="MLVScan.Core" Version="1.11.0" GeneratePathProperty="true"
+    <PackageReference Include="MLVScan.Core" Version="1.11.1" GeneratePathProperty="true"
                       Condition="'$(UseLocalMLVScanCore)' != 'true'" />
 
 
