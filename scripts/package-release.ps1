@@ -3,6 +3,8 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $project = Join-Path $repo 'MLVScan.csproj'
 $version = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+$coreVersion = ([xml](Get-Content -LiteralPath $project -Raw)).Project.ItemGroup.PackageReference | Where-Object { $_.Include -eq 'MLVScan.Core' } | Select-Object -First 1 -ExpandProperty Version
+if (-not $coreVersion) { throw 'Could not read the MLVScan.Core version from MLVScan.csproj.' }
 $out = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $out) { throw 'Choose a new output directory so existing packages cannot be overwritten.' }
 New-Item -ItemType Directory -Path $out | Out-Null
@@ -41,7 +43,7 @@ $manifest = foreach ($target in $targets) {
         finally { $stream.Dispose() }
         if ($entryHash -ne (Get-FileHash -LiteralPath $dll).Hash) { throw "Archive hash mismatch: $archive" }
     } finally { $zip.Dispose() }
-    [pscustomobject]@{ configuration=$config; version=$version; coreVersion='1.10.0'; archive=(Split-Path $archive -Leaf); sha256=(Get-FileHash -LiteralPath $archive).Hash; assemblySha256=$entryHash }
+    [pscustomobject]@{ configuration=$config; version=$version; coreVersion=$coreVersion; archive=(Split-Path $archive -Leaf); sha256=(Get-FileHash -LiteralPath $archive).Hash; assemblySha256=$entryHash }
 }
 $manifest | ConvertTo-Json | Set-Content (Join-Path $out 'manifest.json')
 Write-Output "Built and verified four candidate packages in $out. Nothing was published or installed."
