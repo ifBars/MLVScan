@@ -14,7 +14,7 @@ on:
         required: false
         type: string
       publish_nexus:
-        description: 'Upload release packages to both Nexus Mods listings'
+        description: 'Upload release packages to the Nexus Mods listings'
         required: false
         default: true
         type: boolean
@@ -28,6 +28,8 @@ env:
   NEXUS_TOOLS_BEPINEX5_FILE_GROUP_ID: ${{ vars.NEXUS_TOOLS_BEPINEX5_FILE_GROUP_ID }}
   NEXUS_TOOLS_BEPINEX6_MONO_FILE_GROUP_ID: ${{ vars.NEXUS_TOOLS_BEPINEX6_MONO_FILE_GROUP_ID }}
   NEXUS_TOOLS_BEPINEX6_IL2CPP_FILE_GROUP_ID: ${{ vars.NEXUS_TOOLS_BEPINEX6_IL2CPP_FILE_GROUP_ID }}
+  NEXUS_GRAVEYARDKEEPER2_MOD_ID: ${{ vars.NEXUS_GRAVEYARDKEEPER2_MOD_ID }}
+  NEXUS_GRAVEYARDKEEPER2_FILE_GROUP_ID: ${{ vars.NEXUS_GRAVEYARDKEEPER2_FILE_GROUP_ID }}
   NEXUS_RELEASE_DESCRIPTION: Security-focused static scanner that protects modded Unity games from malicious assemblies before they execute.
 
 jobs:
@@ -312,8 +314,26 @@ jobs:
         allow_mod_manager_download: true
         show_requirements_pop_up: false
 
+    - name: Upload Graveyard Keeper 2 BepInEx 5 package to Nexus Mods
+      if: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish_nexus) && env.NEXUSMODS_API_KEY != '' && env.NEXUS_GRAVEYARDKEEPER2_MOD_ID != '' && env.NEXUS_GRAVEYARDKEEPER2_FILE_GROUP_ID != '' }}
+      uses: Nexus-Mods/upload-action@v1.0.0-beta.10
+      with:
+        api_key: ${{ env.NEXUSMODS_API_KEY }}
+        file_id: ${{ env.NEXUS_GRAVEYARDKEEPER2_FILE_GROUP_ID }}
+        mod_id: ${{ env.NEXUS_GRAVEYARDKEEPER2_MOD_ID }}
+        filename: packages/MLVScan-BepInEx5-v${{ needs.check-version.outputs.new-version }}.zip
+        version: ${{ needs.check-version.outputs.new-version }}
+        display_name: MLVScan ${{ needs.check-version.outputs.new-version }} - BepInEx 5
+        description: ${{ env.NEXUS_RELEASE_DESCRIPTION }}
+        category: main
+        archive_existing_version: true
+        update_mod_version: true
+        primary_mod_manager_download: true
+        allow_mod_manager_download: true
+        show_requirements_pop_up: false
+
     - name: Skip Nexus Mods uploads
-      if: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish_nexus) && (env.NEXUSMODS_API_KEY == '' || env.NEXUS_SCHEDULE1_FILE_GROUP_ID == '' || env.NEXUS_TOOLS_MELON_FILE_GROUP_ID == '' || env.NEXUS_TOOLS_BEPINEX5_FILE_GROUP_ID == '' || env.NEXUS_TOOLS_BEPINEX6_MONO_FILE_GROUP_ID == '' || env.NEXUS_TOOLS_BEPINEX6_IL2CPP_FILE_GROUP_ID == '') }}
+      if: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish_nexus) && (env.NEXUSMODS_API_KEY == '' || env.NEXUS_SCHEDULE1_FILE_GROUP_ID == '' || env.NEXUS_TOOLS_MELON_FILE_GROUP_ID == '' || env.NEXUS_TOOLS_BEPINEX5_FILE_GROUP_ID == '' || env.NEXUS_TOOLS_BEPINEX6_MONO_FILE_GROUP_ID == '' || env.NEXUS_TOOLS_BEPINEX6_IL2CPP_FILE_GROUP_ID == '' || env.NEXUS_GRAVEYARDKEEPER2_MOD_ID == '' || env.NEXUS_GRAVEYARDKEEPER2_FILE_GROUP_ID == '') }}
       run: echo "::notice::Skipping one or more Nexus Mods uploads because the API key or a file-group variable is not configured."
         
     - name: Summary
