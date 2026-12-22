@@ -1,0 +1,47 @@
+# Uploads an already published release to the Graveyard Keeper 2 Nexus listing.
+# New releases reach it through auto-release.yml; use this only to catch the listing up.
+name: Publish release to Graveyard Keeper 2 Nexus
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published version to upload, without the leading v (for example 2.3.2)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Package the released BepInEx 5 DLL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version must look like 2.3.2"; exit 1; }
+          mkdir -p package/BepInEx/patchers
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern MLVScan.BepInEx5.dll --dir package/BepInEx/patchers
+          (cd package && zip -r "../MLVScan-BepInEx5-v$VERSION.zip" .)
+          unzip -l "MLVScan-BepInEx5-v$VERSION.zip"
+          sha256sum package/BepInEx/patchers/MLVScan.BepInEx5.dll
+
+      - name: Upload to Nexus Mods
+        uses: Nexus-Mods/upload-action@v1.0.0-beta.10
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ vars.NEXUS_GRAVEYARDKEEPER2_FILE_GROUP_ID }}
+          mod_id: ${{ vars.NEXUS_GRAVEYARDKEEPER2_MOD_ID }}
+          filename: MLVScan-BepInEx5-v${{ inputs.version }}.zip
+          version: ${{ inputs.version }}
+          display_name: MLVScan ${{ inputs.version }} - BepInEx 5
+          description: Security-focused static scanner that protects modded Unity games from malicious assemblies before they execute.
+          category: main
+          archive_existing_version: true
+          update_mod_version: true
+          primary_mod_manager_download: true
+          allow_mod_manager_download: true
+          show_requirements_pop_up: false
