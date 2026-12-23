@@ -43,7 +43,7 @@ MLVScan now separates **threat verdicts** from **scan completeness**:
 
 An advisory verdict does not override `BlockIncompleteScans`: an incomplete scan can still be blocked under that independent policy. Advisory results require the same trusted-cache conditions as clean results. The cache format has changed, so older cache entries are rescanned.
 
-Since `2.2.0`, local scans have no file-size cutoff. Internal analysis limits still apply, and files that reach one are reported as manual review required unless you explicitly enable `BlockIncompleteScans`. Files that are not managed .NET code, such as native DLLs, are logged as not applicable. That is not a clean verdict, but exact known-malicious sample checks still apply.
+Since `2.2.0`, local scans have no file-size cutoff. Internal analysis limits still apply, and files that reach one without suspicious findings are reported as manual review required, and are only blocked if you enable `BlockIncompleteScans`. Native DLLs are logged as not applicable. That is not a clean verdict, but exact known-malicious sample checks still apply.
 
 ## Optional Report Upload
 
