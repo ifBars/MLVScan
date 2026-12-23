@@ -43,7 +43,7 @@ MLVScan now separates **threat verdicts** from **scan completeness**:
 
 An advisory verdict does not override `BlockIncompleteScans`: an incomplete scan can still be blocked under that independent policy. Advisory results require the same trusted-cache conditions as clean results. The cache format has changed, so older cache entries are rescanned.
 
-Current loader note: assemblies larger than **256 MB** are still SHA256 hashed and checked for exact known-malicious sample matches, but full IL analysis is skipped to avoid loading the entire file into memory during startup. Those files are reported as manual-review items unless you explicitly enable `BlockIncompleteScans`.
+Since `2.2.0`, local scans have no file-size cutoff. Internal analysis limits still apply, and files that reach one without suspicious findings are reported as manual review required, and are only blocked if you enable `BlockIncompleteScans`. Native DLLs are logged as not applicable. That is not a clean verdict, but exact known-malicious sample checks still apply.
 
 ## Optional Report Upload
 
@@ -56,13 +56,13 @@ The first time a suspicious or known-malicious mod is detected, MLVScan shows a 
 
 ## 📚 Documentation
 
-Detailed documentation is available in the **[MLVScan Wiki](https://github.com/ifBars/MLVScan/wiki)**:
+Detailed documentation is available at **[mlvscan.com/docs](https://mlvscan.com/docs/libraries/mlvscan)**:
 
-*   **[Getting Started](https://github.com/ifBars/MLVScan/wiki/Getting-Started)** - Full installation and setup guide for both MelonLoader and BepInEx.
-*   **[Whitelisting](https://github.com/ifBars/MLVScan/wiki/Whitelisting)** - How to use the SHA256 security whitelist.
-*   **[Understanding Reports](https://github.com/ifBars/MLVScan/wiki/Scan-Reports)** - Interpret warnings and security levels.
-*   **[Architecture](https://github.com/ifBars/MLVScan/wiki/Architecture)** - How the ecosystem works.
-*   **[FAQ](https://github.com/ifBars/MLVScan/wiki/FAQ)** - Common questions and troubleshooting.
+*   **[Getting Started](https://mlvscan.com/docs/libraries/mlvscan/getting-started)** - Installation and settings for MelonLoader and BepInEx.
+*   **[Whitelisting](https://mlvscan.com/docs/libraries/mlvscan/whitelisting)** - How to use the SHA256 whitelist.
+*   **[Reports and Triage](https://mlvscan.com/docs/libraries/mlvscan/reports-and-triage)** - How to read results and handle false positives.
+*   **[Architecture](https://mlvscan.com/docs/libraries/mlvscan/architecture)** - How the ecosystem works.
+*   **[FAQ](https://mlvscan.com/docs/libraries/mlvscan/faq-and-troubleshooting)** - Common questions and troubleshooting.
 
 ### Key Differences
 
